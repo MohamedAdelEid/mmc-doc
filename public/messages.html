@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Messages · MMC Doc</title>
+  <link rel="stylesheet" href="/assets/messages.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">MMC Doc</a>
+    <span class="topbar-title">Messages</span>
+    <div class="topbar-actions">
+      <button type="button" id="theme" class="quiet" aria-label="Change theme">Theme</button>
+      <button type="button" id="logout" class="quiet" hidden>Sign out</button>
+    </div>
+  </header>
+  <main>
+    <section id="sign-in" class="sign-in" hidden>
+      <h1>Private messages</h1>
+      <p>Sign in with your MMC Doc account.</p>
+      <form id="login-form">
+        <label>Username<input name="username" autocomplete="username" maxlength="64" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+        <button class="primary" type="submit">Sign in</button>
+        <p class="error" id="login-error" role="alert"></p>
+      </form>
+    </section>
+    <section id="boot" class="boot" role="status"><span class="skeleton"></span><span class="skeleton"></span><span class="sr-only">Loading private messages</span></section>
+    <section id="conversation" class="workspace" hidden>
+      <aside class="sidebar">
+        <h1>Conversation</h1>
+        <button id="connection" class="connection" type="button" aria-live="polite" title="Refresh conversation" data-state="offline">Connecting</button>
+        <nav id="inbox" class="inbox" aria-label="Telegram inbox"></nav>
+        <p id="inbox-empty" class="inbox-empty" hidden>New Telegram conversations will appear here.</p>
+        <form id="search-form" role="search">
+          <label class="sr-only" for="search">Find messages</label>
+          <input id="search" placeholder="Find messages" type="search" maxlength="160">
+        </form>
+        <nav id="filters" aria-label="Conversation views">
+          <button type="button" data-filter="all" aria-pressed="true">Messages</button>
+          <button type="button" data-filter="pinned" aria-pressed="false">Pinned</button>
+          <button type="button" data-filter="bookmarked" aria-pressed="false">Bookmarks</button>
+          <button type="button" data-filter="media" aria-pressed="false">Media</button>
+          <button type="button" data-filter="documents" aria-pressed="false">Documents</button>
+        </nav>
+      </aside>
+      <section class="thread" aria-label="Messages">
+        <header id="thread-contact" class="thread-contact" dir="auto" hidden></header>
+        <div id="scroll" class="scroll" tabindex="0" aria-label="Conversation history">
+          <div id="history-controls" class="history-controls"><button id="older" type="button" class="quiet" hidden>Load earlier messages</button></div>
+          <div id="timeline" class="timeline"></div>
+        </div>
+        <p id="thread-error" class="error thread-error" role="alert" hidden></p>
+        <button id="jump" class="jump quiet" type="button" hidden>New messages ↓</button>
+        <form id="compose" class="composer">
+          <div id="compose-context" class="compose-context" hidden>
+            <span id="context-text" dir="auto"></span>
+            <button id="cancel-context" type="button" class="quiet" aria-label="Cancel reply or edit">✕</button>
+          </div>
+          <div id="file-queue" class="file-queue" hidden></div>
+          <label class="sr-only" for="body">Message</label>
+          <textarea id="body" maxlength="8000" rows="2" placeholder="Write a message…" dir="auto"></textarea>
+          <div class="composer-actions">
+            <div class="tools">
+              <input id="files" type="file" multiple hidden>
+              <button id="add-files" type="button" class="quiet" title="Attach files">Attach</button>
+              <button id="record" type="button" class="quiet" title="Record a voice message">Record</button>
+              <details id="emoji"><summary class="quiet">Emoji</summary><div id="emoji-list" class="popover"></div></details>
+            </div>
+            <button id="send" type="submit" class="primary">Send <span aria-hidden="true">↗</span></button>
+          </div>
+        </form>
+      </section>
+    </section>
+  </main>
+  <dialog id="preview" aria-labelledby="preview-name">
+    <header class="dialog-header"><strong id="preview-name" dir="auto"></strong><button id="fullscreen" type="button" class="quiet">Fullscreen</button><form method="dialog"><button type="submit" class="quiet">Close</button></form></header>
+    <div id="preview-content"></div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog" class="confirm-form">
+      <h2 id="confirm-title">Delete message?</h2>
+      <p>The message will be removed from this conversation.</p>
+      <div class="confirm-actions"><button value="cancel" class="quiet" autofocus>Cancel</button><button value="delete" class="primary">Delete</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/assets/messaging/main.js"></script>
+</body>
+</html>

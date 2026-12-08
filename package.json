@@ -6,15 +6,23 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "migrate": "node scripts/migrate.js",
+    "provision": "node scripts/provision.js",
+    "test": "node --test test/unit.test.js test/integration.test.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.2",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
-    "mysql2": "^3.14.1"
+    "libsodium-wrappers": "^0.8.4",
+    "mysql2": "^3.14.1",
+    "pusher": "^5.3.4",
+    "pusher-js": "^8.6.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
   }
 }

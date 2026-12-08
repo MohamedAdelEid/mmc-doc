@@ -1,61 +1,51 @@
-const crypto = require('crypto');
+const { createCipheriv, createDecipheriv, randomBytes, hkdfSync } = require('node:crypto');
 
-const PREFIX = 'enc:v1:';
+function createEncryption(env = process.env) {
+  let keyring;
+  try { keyring = JSON.parse(env.MMC_ENCRYPTION_KEYS || '{}'); } catch { throw new Error('Invalid encryption keyring'); }
+  if (!keyring || typeof keyring !== 'object' || Array.isArray(keyring)) throw new Error('Invalid encryption keyring');
+  const entries = Object.entries(keyring);
+  const keys = new Map(entries.map(([id, encoded]) => {
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(id) || typeof encoded !== 'string') throw new Error('Invalid encryption key');
+    const key = Buffer.from(encoded, 'base64');
+    if (key.length !== 32 || key.toString('base64') !== encoded) throw new Error('Invalid encryption key');
+    return [id, key];
+  }));
+  const active = env.MMC_ACTIVE_KEY;
+  if (!keys.has(active)) throw new Error('Configure MMC_ENCRYPTION_KEYS and MMC_ACTIVE_KEY');
 
-function requireDataKey() {
-  const raw = process.env.MMC_DATA_KEY;
-  if (!raw || String(raw).length < 16) {
-    throw new Error('MMC_DATA_KEY missing or too short');
+  function seal(plaintext, context) {
+    const nonce = randomBytes(12);
+    const header = Buffer.from(`MMC1:${active}:`);
+    const cipher = createCipheriv('aes-256-gcm', keys.get(active), nonce);
+    cipher.setAAD(Buffer.concat([header, Buffer.from(context)]));
+    const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+    return Buffer.concat([header, nonce, cipher.getAuthTag(), ciphertext]);
   }
-  return crypto.createHash('sha256').update(String(raw)).digest();
-}
 
-function codeLookupHash(code) {
-  return crypto
-    .createHmac('sha256', requireDataKey())
-    .update(String(code))
-    .digest('hex');
-}
+  function open(payload, context) {
+    if (!Buffer.isBuffer(payload) || payload.subarray(0, 5).toString() !== 'MMC1:') throw new Error('Invalid envelope');
+    const end = payload.indexOf(58, 5);
+    if (end < 6 || end > 37 || payload.length < end + 29) throw new Error('Invalid envelope');
+    const key = keys.get(payload.subarray(5, end).toString('ascii'));
+    if (!key) throw new Error('Unknown encryption key');
+    const offset = end + 1;
+    const decipher = createDecipheriv('aes-256-gcm', key, payload.subarray(offset, offset + 12), { authTagLength: 16 });
+    decipher.setAAD(Buffer.concat([payload.subarray(0, offset), Buffer.from(context)]));
+    decipher.setAuthTag(payload.subarray(offset + 12, offset + 28));
+    return Buffer.concat([decipher.update(payload.subarray(offset + 28)), decipher.final()]);
+  }
 
-function encryptText(plain) {
-  const key = requireDataKey();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const encrypted = Buffer.concat([
-    cipher.update(String(plain), 'utf8'),
-    cipher.final(),
-  ]);
-  const tag = cipher.getAuthTag();
-  return PREFIX + Buffer.concat([iv, tag, encrypted]).toString('base64url');
-}
-
-function decryptText(value) {
-  const raw = String(value || '');
-  if (!raw.startsWith(PREFIX)) return raw;
-
-  const key = requireDataKey();
-  const buf = Buffer.from(raw.slice(PREFIX.length), 'base64url');
-  const iv = buf.subarray(0, 12);
-  const tag = buf.subarray(12, 28);
-  const data = buf.subarray(28);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
-}
-
-function decryptMessage(row) {
   return {
-    id: row.id,
-    client_id: row.client_id || null,
-    sender_name: decryptText(row.sender_name),
-    body: decryptText(row.body),
-    created_at: row.created_at,
+    seal, open, activeKey: active,
+    attachmentKey(id, context) {
+      const key = keys.get(id);
+      if (!key) throw new Error('Unknown encryption key');
+      return Buffer.from(hkdfSync('sha256', key, 'MMC attachment secretstream v1', context, 32));
+    },
+    sealJson: (value, context) => seal(JSON.stringify(value), context),
+    openJson: (value, context) => JSON.parse(open(value, context).toString('utf8')),
   };
 }
 
-module.exports = {
-  codeLookupHash,
-  encryptText,
-  decryptText,
-  decryptMessage,
-};
+module.exports = { createEncryption };
